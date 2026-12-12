@@ -1,0 +1,64 @@
+[project]
+name = "transistorsoft-background-geolocation-mcp"
+version = "0.1.0"
+description = "MCP server for the Background Geolocation SDK: API docs in your project's language, a redacted log digest and a setup check"
+readme = "README.md"
+requires-python = ">=3.11"
+# The code is MIT. The docs snapshot in the wheel is not: NOTICE is that licence's text.
+license = "MIT AND LicenseRef-Transistor-Docs"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Transistor Software", email = "info@transistorsoft.com" }]
+keywords = ["background-geolocation", "mcp", "model-context-protocol", "react-native", "flutter", "capacitor", "cordova", "ios", "android"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Documentation",
+    "Topic :: Scientific/Engineering :: GIS",
+]
+# Both pinned exactly (WO-227): the MCP SDK changed shape at 2.0, and analyze_log
+# depends on the layout loganalyzer writes, which is not a public contract.
+dependencies = [
+    "mcp==2.3.0",
+    "transistorsoft-loganalyzer==0.1.5",
+]
+
+[project.urls]
+Homepage = "https://github.com/transistorsoft/background-geolocation-mcp"
+Repository = "https://github.com/transistorsoft/background-geolocation-mcp"
+Issues = "https://github.com/transistorsoft/background-geolocation-mcp/issues"
+Documentation = "https://docs.transistorsoft.com"
+
+[project.scripts]
+bggeo-mcp = "bggeo_mcp.server:main"
+# The same thing under the distribution's name. `uvx <package>` only finds an executable
+# named after the package; without this it fails, and no local run would show it.
+transistorsoft-background-geolocation-mcp = "bggeo_mcp.server:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pyyaml>=6.0",   # the snapshot builder, which is not in this repo, runs in this environment
+]
+
+[build-system]
+# Exact: the build backend runs at release time, and a lockfile does not cover it.
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/bggeo_mcp"]
+# The snapshot is the package's data: without it every docs tool answers "not built".
+# hatch leaves out what git ignores, and where the snapshot is built git ignores it.
+artifacts = ["src/bggeo_mcp/snapshot.json"]
+
+[tool.hatch.build.targets.sdist]
+# The fixtures ship: they are what lets the tests run from a clone.
+include = ["src/bggeo_mcp", "tests", "README.md", "LICENSE", "NOTICE", "pyproject.toml"]
+artifacts = ["src/bggeo_mcp/snapshot.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

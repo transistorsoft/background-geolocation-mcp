@@ -1,0 +1,241 @@
+name: release
+
+# Publishing is credential-free: PyPI and npm both trust this repository + this workflow
+# file via OIDC (Trusted Publishing), and the MCP Registry accepts the same OIDC token, so
+# no token is stored anywhere. The publisher registrations on PyPI and npm name
+# `release.yml` explicitly — renaming this file breaks publishing until they are updated.
+#
+# Deliberately no `environment:`. GitHub Environments are unavailable on this org's plan,
+# so requiring one would put an untestable unknown on the credential path. PyPI treats the
+# environment as an optional extra constraint, so the registration omits it too — the two
+# must agree. (The same reasoning as the loganalyzer repo's release workflow, which this
+# one follows.)
+#
+# What runs beside a publishing token is fixed (WO-229). The three jobs that hold
+# `id-token: write` can mint a token a registry accepts, so:
+#   - the wheel is built in a job that has no such permission, and the PyPI job only
+#     downloads the built files and uploads them: no project code, no build backend;
+#   - every action is pinned to a commit, with its version beside it. A tag or a branch
+#     can be moved to other code after this file was reviewed; a commit cannot;
+#   - uv, the build backend (pyproject.toml) and npm are exact versions.
+# To upgrade one, change the commit and the comment together, from that action's releases.
+#
+# A release runs from a `v*` tag whose commit is on the default branch; the first step of
+# `build` refuses anything else. That stops the accident: a tag on a branch nobody merged,
+# a manual run on the wrong ref. It does not stop someone who can push here, because this
+# file is read from the ref that starts it and, with no environment, a registry cannot
+# tell one ref from another. (As loganalyzer's workflow, WO-233. That the org has no
+# environments is recorded there as tested: the settings page and the REST API both 404.)
+
+on:
+  push:
+    tags: ["v*"]
+  # To retry a failed release without re-tagging: re-run its jobs, or start this
+  # workflow ON THE TAG. A run on a branch is refused.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every version the package claims to support in its classifiers.
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          version: "0.12.5"       # the uv the npm launcher pins (npm/bin/cli.js)
+          python-version: ${{ matrix.python }}
+      - run: uv sync --all-extras --dev
+      - run: uv run pytest -q
+        # This includes tests/test_wo_229_publishable.py. Here the docs snapshot is a
+        # committed file, so its last test runs: a release cannot ship a snapshot cut from
+        # uncommitted docs, stamped with a development version, or holding an entry still
+        # marked TODO.
+
+  build:
+    # No `permissions:` block, so the top-level `contents: read` is all this job has. It
+    # runs the build backend and the project's own packaging: code that must not be able
+    # to ask for a publishing token.
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0          # the first step asks whether this commit is on the default branch
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          version: "0.12.5"
+
+      - name: A release runs from a v* tag on the default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          case "$GITHUB_REF" in
+            refs/tags/v*) ;;
+            *)
+              echo "::error::a release runs from a v* tag, and this run is on $GITHUB_REF. To retry a failed release, re-run its jobs or start the workflow on the tag."
+              exit 1 ;;
+          esac
+          # A version number can never be reused, so a tag on a branch nobody merged would
+          # spend one on code that is not in the repository's history.
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" "origin/$DEFAULT_BRANCH"; then
+            echo "::error::$GITHUB_REF_NAME is not on $DEFAULT_BRANCH. Merge the release, then tag the merge."
+            exit 1
+          fi
+
+      - name: Tag must match the packaged version
+        run: |
+          version="$(grep -m1 '^version = ' pyproject.toml | cut -d'"' -f2)"
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$version" != "$tag" ]; then
+            echo "::error::tag $GITHUB_REF_NAME declares $tag but pyproject.toml says $version"
+            exit 1
+          fi
+          echo "releasing $version"
+          # A version number can never be reused on PyPI. Catching a mismatch here costs a
+          # re-tag; catching it after upload costs a version.
+
+      - run: uv build
+
+      - name: The wheel must contain the docs snapshot
+        run: |
+          # Every docs tool answers "the snapshot is missing" without it, and a packaging
+          # change could drop it silently — the wheel would still install and the server
+          # would still start.
+          python3 - <<'PY'
+          import glob, json, sys, zipfile
+          wheel = glob.glob("dist/*.whl")[0]
+          archive = zipfile.ZipFile(wheel)
+          name = next((n for n in archive.namelist() if n.endswith("bggeo_mcp/snapshot.json")), None)
+          if name is None:
+              sys.exit(f"{wheel} has no snapshot.json")
+          snapshot = json.loads(archive.read(name))
+          print(f"{wheel}: {len(snapshot['entries'])} docs entries, cut at {snapshot['meta']['commit']}")
+          if len(snapshot["entries"]) < 100:
+              sys.exit("that is a test fixture, not the docs")
+          PY
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    # Uploads what `build` made and runs nothing else: no checkout, no `run:` step.
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      # A job-level block REPLACES the top-level one — anything unlisted becomes `none`.
+      id-token: write        # mint the OIDC token PyPI verifies
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          # A version can never be reused, so a re-run after a LATER job failed would
+          # otherwise die here on "already exists" and never reach the step that needs
+          # retrying.
+          skip-existing: true
+
+  npm:
+    # Separate job, and deliberately AFTER pypi: the launcher pins the PyPI version it
+    # invokes, so publishing it first would ship an npm package pointing at a version that
+    # does not exist yet.
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write        # provenance attestation
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          # NO registry-url. It writes an .npmrc containing _authToken=${NODE_AUTH_TOKEN},
+          # and with no token that authenticates as nobody — npm reports which as a 404 on
+          # PUT, not a 401. Trusted Publishing needs npm to reach the OIDC exchange.
+          node-version: "24"
+
+      - name: npm must be new enough for Trusted Publishing
+        run: |
+          npm install -g npm@11.21.3     # exact: this job can mint a publishing token
+          have="$(npm --version)"; need=11.5.1
+          if [ "$(printf '%s\n%s\n' "$need" "$have" | sort -V | head -1)" != "$need" ]; then
+            echo "::error::npm $have cannot use Trusted Publishing (need >= $need)"
+            exit 1
+          fi
+          echo "npm $have"
+
+      - name: npm version must match the tag
+        working-directory: npm
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          tag="${GITHUB_REF_NAME#v}"
+          [ "$version" = "$tag" ] || {
+            echo "::error::tag $GITHUB_REF_NAME declares $tag but npm/package.json says $version"
+            exit 1
+          }
+
+      - name: publish
+        working-directory: npm
+        # No NODE_AUTH_TOKEN: npm Trusted Publishing is configured on the package, so
+        # authentication is the OIDC token minted by id-token: write, exactly like PyPI.
+        run: npm publish --provenance --access public
+
+  registry:
+    # The MCP Registry listing, after both packages exist: the registry checks that the
+    # PyPI README carries `mcp-name:` and that npm's package.json carries `mcpName`.
+    #
+    # The newest and least certain part of a release (WO-229), so it may fail without
+    # failing the release: the packages are already out, and this job can be re-run from
+    # the tag's own run. The steps are the registry's own GitHub Actions guide as it stood
+    # on 2026-12-11 (modelcontextprotocol/registry, docs/modelcontextprotocol-io/
+    # github-actions.mdx, commit 01854fb6b): a pinned mcp-publisher, its Sigstore bundle
+    # verified before it runs, and GitHub OIDC, which is what proves an ORGANIZATION
+    # namespace. When upgrading, change MCP_PUBLISHER_VERSION deliberately.
+    needs: npm
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write        # the registry's OIDC login
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          archive="mcp-publisher_${os}_${arch}.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+
+      - name: Authenticate to MCP Registry
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish server to MCP Registry
+        run: ./mcp-publisher publish

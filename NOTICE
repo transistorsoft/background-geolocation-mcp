@@ -1,0 +1,16 @@
+Background Geolocation MCP server
+Copyright (c) 2026 Transistor Software
+
+The software in this package is released under the MIT License (see LICENSE).
+
+The file src/bggeo_mcp/snapshot.json is not software. It is documentation: the API
+reference, code examples and setup-guide excerpts of the Background Geolocation SDK, as
+published at https://docs.transistorsoft.com. That documentation is the property of
+Transistor Software and is not covered by the MIT License. It is included so that the
+tools in this package can serve it, and may be used with this package for that purpose.
+
+The Background Geolocation SDK that the documentation describes is commercial software,
+licensed under its own agreement: https://docs.transistorsoft.com/license/
+Nothing in this package grants a licence to the SDK.
+
+Questions: info@transistorsoft.com

@@ -1,0 +1,39 @@
+{
+  "name": "@transistorsoft/background-geolocation-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for the Background Geolocation SDK \u2014 npx launcher for transistorsoft-background-geolocation-mcp",
+  "mcpName": "io.github.transistorsoft/background-geolocation-mcp",
+  "bin": {
+    "bggeo-mcp": "bin/cli.js"
+  },
+  "files": [
+    "bin",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "background-geolocation",
+    "mcp",
+    "model-context-protocol",
+    "react-native",
+    "flutter",
+    "capacitor",
+    "cordova"
+  ],
+  "author": "Transistor Software <info@transistorsoft.com>",
+  "license": "MIT",
+  "homepage": "https://github.com/transistorsoft/background-geolocation-mcp#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/transistorsoft/background-geolocation-mcp.git",
+    "directory": "npm"
+  },
+  "bugs": {
+    "url": "https://github.com/transistorsoft/background-geolocation-mcp/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

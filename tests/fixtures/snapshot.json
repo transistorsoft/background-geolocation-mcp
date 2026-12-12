@@ -1,0 +1,194 @@
+{
+ "entries": {
+  "BackgroundGeolocation": {
+   "description": "The entry point.",
+   "kind": "class",
+   "signatures": {
+    "dart": "class BackgroundGeolocation",
+    "kotlin": "class BGGeo",
+    "swift": "public class BGGeo",
+    "ts": "export interface BackgroundGeolocation {"
+   }
+  },
+  "BackgroundGeolocation.ready": {
+   "description": "Configure it. Pass `Level.High` or `Level.Low`; see {@link Level.High}.\n\n```ts\nready({ level: `Level.High` }); // code is left as written\n```",
+   "kind": "method",
+   "signatures": {
+    "kotlin": "suspend fun ready(configure: ConfigEditor.() -> Unit)",
+    "ts": "ready(config: Config): Promise<State>;"
+   }
+  },
+  "Crate": {
+   "description": "A crate.",
+   "kind": "class",
+   "signatures": {
+    "kotlin": "class Kit",
+    "swift": "public struct Bin: Sendable"
+   }
+  },
+  "Gadget.speedLimit": {
+   "description": "The top speed.",
+   "kind": "property",
+   "signatures": {
+    "ts": "speedLimit?: number;"
+   }
+  },
+  "Gadget.start": {
+   "description": "Start the gadget.",
+   "kind": "method",
+   "signatures": {
+    "ts": "start(): void;"
+   }
+  },
+  "Level": {
+   "description": "How hard to try.",
+   "kind": "enum",
+   "signatures": {
+    "dart": "enum Level",
+    "kotlin": "enum Grade : Enum<Grade>",
+    "swift": "public enum Level: Int",
+    "ts": "export const Level = {"
+   }
+  },
+  "Level.High": {
+   "description": "Try hard.",
+   "kind": "enum_member",
+   "signatures": {
+    "dart": "Level.high",
+    "kotlin": "val HIGH: Grade",
+    "swift": "case high = 2",
+    "ts": "High: 2,"
+   }
+  },
+  "Level.Low": {
+   "description": "Barely try.",
+   "kind": "enum_member",
+   "signatures": {
+    "ts": "Low: 1,"
+   }
+  },
+  "Mode": {
+   "description": "Turning modes.\n\n@example example-1",
+   "examples": {
+    "example-1": {
+     "code": {
+      "dart": "Mode.fast; // dart only"
+     },
+     "title": "Example 1"
+    }
+   },
+   "kind": "enum",
+   "signatures": {
+    "ts": "export enum Mode {"
+   }
+  },
+  "Mode.Fast": {
+   "description": "Fast mode. See the {@link HTTP Guide}, {@link iosOnly} and {@link start}.",
+   "kind": "enum_member",
+   "signatures": {
+    "kotlin": "val FAST: Mode",
+    "ts": "Fast: 1,"
+   }
+  },
+  "Pouch": {
+   "description": "A pouch.",
+   "kind": "class",
+   "signatures": {
+    "dart": "class Bin",
+    "kotlin": "data class Kit(val size: Int)"
+   }
+  },
+  "Widget": {
+   "description": "A widget.\n\n```ts\nwidget.fenced(); // written into the description\n```",
+   "kind": "interface",
+   "signatures": {
+    "dart": "class Widget",
+    "kotlin": "class Widget",
+    "swift": "public class Widget",
+    "ts": "export interface Widget {"
+   }
+  },
+  "Widget.iosOnly": {
+   "description": "[iOS only] Something Android lacks.\n\n@example example-1",
+   "examples": {
+    "example-1": {
+     "code": {
+      "ts": "widget.iosOnly = true;"
+     },
+     "title": "Example 1"
+    }
+   },
+   "kind": "property",
+   "optional": true,
+   "signatures": {
+    "dart": "bool? iosOnly",
+    "swift": "public var iosOnly: Bool",
+    "ts": "iosOnly?: boolean;"
+   },
+   "ts_type": "boolean"
+  },
+  "Widget.speed": {
+   "categories": [
+    "Config"
+   ],
+   "description": "How fast the widget turns. See {@link start} and {@link Mode.Fast | fast mode}.\n\n@example example-1\n\nAfter the example.",
+   "examples": {
+    "example-1": {
+     "code": {
+      "dart": "widget.speed = 1; // dart",
+      "kotlin": "widget.speed = 1.0 // kotlin",
+      "swift": "widget.speed = 1 // swift",
+      "ts": "widget.speed = 1; // ts"
+     },
+     "title": "Example 1"
+    }
+   },
+   "kind": "property",
+   "optional": true,
+   "signatures": {
+    "dart": "double? speed",
+    "kotlin": "var speed: Double",
+    "swift": "public var speed: Double",
+    "ts": "speed?: number;"
+   },
+   "ts_type": "number"
+  },
+  "Widget.start": {
+   "description": "Start turning. Mentions speed once.",
+   "examples": {
+    "legacy-flat": {
+     "code": {
+      "ts": "widget.start({ speed: 1 }); // old form"
+     },
+     "title": "Legacy flat config, before {@link Widget}"
+    }
+   },
+   "kind": "method",
+   "signatures": {
+    "dart": "static Future<void> start()",
+    "kotlin": "suspend fun start()",
+    "swift": "func start() async",
+    "ts": "start(): Promise<void>;"
+   }
+  }
+ },
+ "getting_started": {
+  "android": "```kotlin\nimport com.example.kotlin.BGGeo\n\nBGGeo.init(this)\n```",
+  "capacitor": "```tsx\n<View style={{flex: 1}} />   // braces that are code\n```",
+  "cordova": "```js\ncordovaSetupExample();\n```",
+  "flutter": "```dart\nimport 'package:x/x.dart' as bg;\n```",
+  "ios": "```swift\nimport BackgroundGeolocation\n```",
+  "react-native": "```tsx\nBackgroundGeolocation.ready({\n    logger: {\n      logLevel: 5,\n    },\n});\n```"
+ },
+ "meta": {
+  "commit": "test",
+  "versions": {
+   "android": "4.8.0",
+   "capacitor": "9.10.0",
+   "cordova": "5.7.0",
+   "flutter": "5.11.0",
+   "ios": "4.10.0",
+   "react-native": "5.10.0"
+  }
+ }
+}
