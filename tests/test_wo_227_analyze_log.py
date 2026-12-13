@@ -131,22 +131,28 @@ def test_wo_229_the_answer_says_that_quoted_log_text_is_data():
     assert rest.startswith("# Log triage digest")
 
 
-def test_wo_229_coordinates_outside_the_sdks_own_lines_are_not_aliased(tmp_path):
+def test_wo_232_coordinates_the_app_or_its_server_wrote_are_aliased_by_key(tmp_path):
     """Holds analyze_log's description, and the README's "What may leave the machine", to
-    the pinned loganalyzer. Its redactor aliases the pair the SDK writes (`Location[fused
-    lat,lon`). A latitude and longitude that the app or its server put into the log some
-    other way, as JSON or as lat=/lng= values, stay as written. When this fails, the pinned
-    analyzer has changed: re-check, then correct both texts."""
+    the pinned loganalyzer. Since 0.1.6 its redactor aliases a latitude and longitude that
+    the app or its server put into the log beside their keys, as JSON or as lat=/lng=
+    values, as well as the pair the SDK writes (`Location[fused lat,lon`). A position in a
+    notation it does not know, degrees and minutes here, stays as written. When this
+    fails, the pinned analyzer has changed: re-check, then correct both texts."""
     text = gzip.decompress(FIXTURE.read_bytes()).decode() + (
         "07-04 20:44:50.000 WARN [HttpService onResponse] \n"
         '  ⚠️  Response: 422, {"error":"rejected","coords":{"latitude":12.345678,"longitude":-98.765432}}\n'
         "07-04 20:44:51.000 DEBUG [TSLocationManager onLocationResult] \n"
         "  📍 Location[fused 33.333333,-44.444444, acy: 5.0m, age: 0s]\n"
-        "07-04 20:44:52.000 INFO [Logger log] home check lat=21.212121 lng=-87.878787\n")
+        "07-04 20:44:52.000 WARN [Logger log] home check lat=21.212121 lng=-87.878787\n"
+        "07-04 20:44:53.000 ERROR [Logger log] last seen at 12°20'44.4\"N 98°45'55.6\"W\n")
     log = tmp_path / "capture.log"
     log.write_text(text, encoding="utf-8")
     digest = server.analyze_log(str(log))
-    assert "33.333333" not in digest and "-44.444444" not in digest        # the SDK's own form
-    assert '"latitude":12.345678,"longitude":-98.765432' in digest         # a server's reply
-    assert "lat=21.212121 lng=-87.878787" in digest                        # the app's own line
-    assert "JSON" in server.analyze_log.__doc__ and "lat=/lng=" in server.analyze_log.__doc__
+    for number in ("33.333333", "44.444444", "12.345678", "98.765432", "21.212121", "87.878787"):
+        assert number not in digest, number
+    assert re.search(r'"latitude":(COORD-[A-Z]+),"longitude":\1', digest)       # a server's reply
+    assert re.search(r"lat=(COORD-[A-Z]+) lng=\1", digest)                      # the app's own line
+    assert "12°20'44.4\"N 98°45'55.6\"W" in digest                             # a notation it does not know
+    description = " ".join(server.analyze_log.__doc__.split())
+    assert "beside latitude/longitude keys (JSON, key=value" in description
+    assert "a position in a notation the analyzer does not know" in description

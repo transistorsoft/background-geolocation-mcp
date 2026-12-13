@@ -23,7 +23,7 @@ classifiers = [
 # depends on the layout loganalyzer writes, which is not a public contract.
 dependencies = [
     "mcp==2.3.0",
-    "transistorsoft-loganalyzer==0.1.5",
+    "transistorsoft-loganalyzer==0.1.6",
 ]
 
 [project.urls]
