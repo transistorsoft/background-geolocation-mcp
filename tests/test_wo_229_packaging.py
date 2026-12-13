@@ -117,8 +117,8 @@ def test_wo_229_the_licence_and_the_docs_notice_ship():
 def test_wo_229_the_release_workflow_keeps_the_name_the_registrations_use():
     """PyPI's and npm's Trusted Publishing registrations name the workflow file."""
     workflow = WORKFLOW
-    assert "pypa/gh-action-pypi-publish" in workflow and "npm publish --provenance" in workflow
-    assert workflow.index("pypa/gh-action-pypi-publish") < workflow.index("npm publish --provenance") \
+    assert "pypa/gh-action-pypi-publish" in workflow and "npm stage publish --provenance" in workflow
+    assert workflow.index("pypa/gh-action-pypi-publish") < workflow.index("npm stage publish --provenance") \
         < workflow.index("mcp-publisher publish")       # the launcher pins a PyPI version; the registry checks both
     assert "continue-on-error: true" in workflow        # a registry failure does not fail the release
 
@@ -174,7 +174,8 @@ def test_wo_229_the_registry_job_waits_until_both_packages_show_the_version():
     """npm answered 404 for about four minutes after 0.1.0 was published, and the registry
     refuses an entry whose package it cannot fetch at that version. The wait asks the
     addresses the registry asks, for every package server.json names, and it is over
-    before the login: that token lasts five minutes."""
+    before the login: that token lasts five minutes. Since WO-234 the launcher is staged,
+    so the wait is also the time a maintainer has to approve it: an hour."""
     registry = _jobs()["registry"]
     wait = registry.index("- name: Wait until npm and PyPI show this version")
     login = registry.index("- name: Authenticate to MCP Registry")
@@ -188,7 +189,24 @@ def test_wo_229_the_registry_job_waits_until_both_packages_show_the_version():
     assert '"https://registry.npmjs.org/\\(.identifier | sub("/"; "%2F"))/\\(.version)"' in step
     assert '"https://pypi.org/pypi/\\(.identifier)/\\(.version)/json"' in step
     assert "--header 'Accept: application/json'" in step and '[ "$code" = 200 ]' in step
-    assert "deadline=$((SECONDS + 900))" in step and "sleep 15" in step and "exit 1" in step
+    assert "deadline=$((SECONDS + 3600))" in step and "sleep 15" in step and "exit 1" in step
+    assert "approve it on npmjs.com" in step         # what to do when the hour runs out
+
+
+def test_wo_234_the_launcher_is_staged_for_approval_and_never_published_from_here():
+    """`npm stage publish` puts the launcher in npm's staging area; a maintainer's approval
+    with 2FA publishes it. A direct `npm publish` anywhere in this file would skip that,
+    and so would an approval run from here. The npm that runs must have the command."""
+    jobs = _jobs()
+    commands = re.findall(r"\bnpm (?:stage )?publish\b", "\n".join(jobs.values()))
+    assert commands == ["npm stage publish"]
+    assert "npm stage publish --provenance --access public" in jobs["npm"]
+    assert not re.search(r"npm stage (?:approve|reject)|--otp", WORKFLOW)
+    # `npm stage` arrived in npm 11.15.0 (npm's staged publishing page, read 2026-12-13).
+    floor = tuple(map(int, re.search(r"need=(\d+\.\d+\.\d+)", jobs["npm"]).group(1).split(".")))
+    pinned = tuple(map(int, re.search(r"npm install -g npm@(\d+\.\d+\.\d+)", jobs["npm"]).group(1).split(".")))
+    assert (11, 15, 0) <= floor <= pinned
+    assert "continue-on-error: true" in jobs["registry"] and "needs: npm" in jobs["registry"]
 
 
 def test_wo_229_what_runs_at_release_time_is_an_exact_version():
