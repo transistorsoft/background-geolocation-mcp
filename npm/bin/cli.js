@@ -26,7 +26,7 @@ const path = require("node:path");
 // Pinned so `npx @transistorsoft/background-geolocation-mcp@x` is reproducible: a
 // floating Python version would make the npm version a lie about what actually runs.
 const PY_PACKAGE = "transistorsoft-background-geolocation-mcp";
-const PY_VERSION = "0.1.1";
+const PY_VERSION = "0.1.2";
 const NAME = "bggeo-mcp";
 const UV_VERSION = "0.12.5";
 

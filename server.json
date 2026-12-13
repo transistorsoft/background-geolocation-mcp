@@ -3,12 +3,12 @@
   "name": "io.github.transistorsoft/background-geolocation-mcp",
   "title": "Background Geolocation SDK",
   "description": "Background Geolocation SDK docs in your project's language, a redacted log digest and a setup check",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "transistorsoft-background-geolocation-mcp",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "transport": {
         "type": "stdio"
       }
@@ -16,7 +16,7 @@
     {
       "registryType": "npm",
       "identifier": "@transistorsoft/background-geolocation-mcp",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "transport": {
         "type": "stdio"
       }

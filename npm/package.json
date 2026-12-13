@@ -1,6 +1,6 @@
 {
   "name": "@transistorsoft/background-geolocation-mcp",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "MCP server for the Background Geolocation SDK \u2014 npx launcher for transistorsoft-background-geolocation-mcp",
   "mcpName": "io.github.transistorsoft/background-geolocation-mcp",
   "bin": {
