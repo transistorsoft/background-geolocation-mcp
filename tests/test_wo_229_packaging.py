@@ -170,6 +170,27 @@ def test_wo_229_a_release_runs_from_a_tag_on_the_default_branch():
     assert not re.search(r"^\s*if:", WORKFLOW, re.MULTILINE)
 
 
+def test_wo_229_the_registry_job_waits_until_both_packages_show_the_version():
+    """npm answered 404 for about four minutes after 0.1.0 was published, and the registry
+    refuses an entry whose package it cannot fetch at that version. The wait asks the
+    addresses the registry asks, for every package server.json names, and it is over
+    before the login: that token lasts five minutes."""
+    registry = _jobs()["registry"]
+    wait = registry.index("- name: Wait until npm and PyPI show this version")
+    login = registry.index("- name: Authenticate to MCP Registry")
+    assert wait < login < registry.index("./mcp-publisher login") < registry.index("./mcp-publisher publish")
+    step = registry[wait:login]
+    assert "server.json" in step                     # the versions the registry is about to be told
+    waits_for = set(re.findall(r'\.registryType == "([a-z]+)"', step))
+    assert waits_for == {package["registryType"] for package in SERVER["packages"]}
+    assert "error(" in step                          # a package type with no wait stops the job
+    # As the registry spells them: the scope's slash escaped, the "@" left alone.
+    assert '"https://registry.npmjs.org/\\(.identifier | sub("/"; "%2F"))/\\(.version)"' in step
+    assert '"https://pypi.org/pypi/\\(.identifier)/\\(.version)/json"' in step
+    assert "--header 'Accept: application/json'" in step and '[ "$code" = 200 ]' in step
+    assert "deadline=$((SECONDS + 900))" in step and "sleep 15" in step and "exit 1" in step
+
+
 def test_wo_229_what_runs_at_release_time_is_an_exact_version():
     """The build backend, uv and npm are fetched when the release runs. No lockfile
     covers them, so the workflow and pyproject.toml say exactly which."""

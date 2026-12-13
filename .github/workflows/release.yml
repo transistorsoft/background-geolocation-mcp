@@ -197,7 +197,8 @@ jobs:
     #
     # The newest and least certain part of a release (WO-229), so it may fail without
     # failing the release: the packages are already out, and this job can be re-run from
-    # the tag's own run. The steps are the registry's own GitHub Actions guide as it stood
+    # the tag's own run. It waits for both packages to show the version before it logs
+    # in. The other steps are the registry's own GitHub Actions guide as it stood
     # on 2026-12-11 (modelcontextprotocol/registry, docs/modelcontextprotocol-io/
     # github-actions.mdx, commit 01854fb6b): a pinned mcp-publisher, its Sigstore bundle
     # verified before it runs, and GitHub OIDC, which is what proves an ORGANIZATION
@@ -233,6 +234,46 @@ jobs:
             "$archive"
           tar xzf "$archive" mcp-publisher
           rm -f "$archive" "$archive.sigstore.json"
+
+      - name: Wait until npm and PyPI show this version
+        # A package registry takes time to show a version it has just accepted. At 0.1.0
+        # npm answered 404 for about four minutes after `npm publish` returned, and this
+        # job, which starts seconds later, failed until it was re-run by hand (WO-229).
+        #
+        # The MCP Registry looks each package of server.json up at one address and
+        # refuses the entry unless it answers 200 (its internal/validators/registries/
+        # npm.go and pypi.go, read at MCP_PUBLISHER_VERSION). This step asks those same
+        # addresses, spelled the same way and with the same Accept header, until each
+        # answers 200. It proves this runner can see the version, not that the registry's
+        # own servers can: if the publish still fails that way, re-run this job.
+        #
+        # BEFORE the login on purpose: the login's token lasts five minutes
+        # (internal/auth/jwt.go), less than this wait can take.
+        run: |
+          set -euo pipefail
+          urls="$(jq --raw-output '.packages[] |
+            if .registryType == "npm" then
+              "https://registry.npmjs.org/\(.identifier | sub("/"; "%2F"))/\(.version)"
+            elif .registryType == "pypi" then
+              "https://pypi.org/pypi/\(.identifier)/\(.version)/json"
+            else
+              error("no wait is written for registry type \(.registryType)")
+            end' server.json)"
+
+          deadline=$((SECONDS + 900))
+          while IFS= read -r url; do
+            until code="$(curl --silent --location --output /dev/null --write-out '%{http_code}' \
+                            --max-time 10 --header 'Accept: application/json' "$url")" \
+                  && [ "$code" = 200 ]; do
+              if [ "$SECONDS" -ge "$deadline" ]; then
+                echo "::error::$url still answers $code after 15 minutes. Re-run this job once it answers 200."
+                exit 1
+              fi
+              echo "$code $url (asking again in 15 seconds)"
+              sleep 15
+            done
+            echo "200 $url"
+          done <<< "$urls"
 
       - name: Authenticate to MCP Registry
         run: ./mcp-publisher login github-oidc
