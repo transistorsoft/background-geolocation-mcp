@@ -921,7 +921,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "mcp", specifier = "==2.3.0" },
-    { name = "transistorsoft-loganalyzer", specifier = "==0.1.6" },
+    { name = "transistorsoft-loganalyzer", specifier = "==0.1.7" },
 ]
 
 [package.metadata.requires-dev]
@@ -932,15 +932,15 @@ dev = [
 
 [[package]]
 name = "transistorsoft-loganalyzer"
-version = "0.1.6"
+version = "0.1.7"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pyahocorasick" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/66/f5/1d67f2b7edc991dd707de799682c69e9b3a6b7722d301e369cb3b6248cc0/transistorsoft_loganalyzer-0.1.6.tar.gz", hash = "sha256:04b4ff951c4277ffa98e35e294b16d2444f447c35f94d058ed42b5d1d51fff7f", size = 364895 }
+sdist = { url = "https://files.pythonhosted.org/packages/8e/64/a791fee279675b6df397b346b400ca65e7a9a432fddc781f1f3f5058d331/transistorsoft_loganalyzer-0.1.7.tar.gz", hash = "sha256:fd7167e74e095bef4654763187a8eb41fa0178269211c69d88cb677a4bb60369", size = 371432 }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a1/5a/7e671f72a05b6ae3d714abad55c086e49b670d7b5280dba664053e6c9ea0/transistorsoft_loganalyzer-0.1.6-py3-none-any.whl", hash = "sha256:5e9e828d2e09060bc75625ff839d8e6d2b08c957760ffe12ed581fd500936b4c", size = 201570 },
+    { url = "https://files.pythonhosted.org/packages/bf/97/17f8fd39603e98d606797edd2dd5496ae803516a8ccaa775f6f0a594d9da/transistorsoft_loganalyzer-0.1.7-py3-none-any.whl", hash = "sha256:4e858c5253c7dcd2a8a4b4c7120169bd14cc8f94e22161a67edee7cf570fc013", size = 203518 },
 ]
 
 [[package]]

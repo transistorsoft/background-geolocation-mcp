@@ -122,6 +122,24 @@ def test_wo_229_the_answer_names_the_log_without_its_folders(tmp_path, monkeypat
     assert tmp_path.name not in server.analyze_log(f"~/com.acme.app/{odd}/slc.log.gz")
 
 
+def test_wo_235_a_position_a_cut_falls_inside_is_not_in_the_answer(tmp_path):
+    """Holds the pin to loganalyzer 0.1.7 or later. Before it, the analyzer cut the text
+    it kept of a record and then redacted it, so a position the cut fell inside came
+    back with its latitude whole; so did one in a capture that stops mid-record. Two
+    captures: a final record that runs past the analyzer's 1,000-character cap with a
+    position on the cap, and a log that ends inside a position."""
+    base = gzip.decompress(FIXTURE.read_bytes()).decode()
+    head = "07-04 20:44:52.000 INFO [Logger log] "
+    capped = head + "x" * (1000 - 30 - len(head) - 1) + " 📍 Location[fused 12.345678,-98.765432 hAcc=5] and more\n"
+    stopped = "07-04 20:44:52.000 DEBUG [TSLocationManager onLocationResult] \n  📍 Location[fused 12.345678,-98.7"
+    for name, tail in (("capped.log", capped), ("stopped.log", stopped)):
+        log = tmp_path / name
+        log.write_text(base + tail, encoding="utf-8")
+        digest = server.analyze_log(str(log))
+        assert not re.search(r"12\.34|98\.76", digest), name
+        assert "Location[fused COORD-" in digest, name
+
+
 def test_wo_229_the_answer_says_that_quoted_log_text_is_data():
     """Someone else can put a string into a log: a geofence's name, a server's reply. The
     answer says, before the first quoted line, that the digest is data and not instructions."""
