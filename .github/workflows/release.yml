@@ -20,6 +20,15 @@ name: release
 #   - uv, the build backend (pyproject.toml) and npm are exact versions.
 # To upgrade one, change the commit and the comment together, from that action's releases.
 #
+# npm is staged, not published (WO-234). The `npm` job runs `npm stage publish`: the
+# launcher goes to npm's staging area and is public only once a maintainer approves it on
+# npmjs.com (Staged Packages) with two-factor authentication. That approval is the one
+# gate in a release that a person holds and this file cannot move, and it holds fully
+# once the package's trusted publisher allows staging ONLY: until "npm publish" is
+# switched off there, a changed copy of this file could still publish directly. It
+# covers npm alone: PyPI has nothing like it, and is published before the launcher is
+# staged, because the launcher pins the PyPI version it runs.
+#
 # A release runs from a `v*` tag whose commit is on the default branch; the first step of
 # `build` refuses anything else. That stops the accident: a tag on a branch nobody merged,
 # a manual run on the wrong ref. It does not stop someone who can push here, because this
@@ -150,7 +159,7 @@ jobs:
   npm:
     # Separate job, and deliberately AFTER pypi: the launcher pins the PyPI version it
     # invokes, so publishing it first would ship an npm package pointing at a version that
-    # does not exist yet.
+    # does not exist yet. This job stages the launcher; a maintainer's approval publishes it.
     needs: publish
     runs-on: ubuntu-latest
     permissions:
@@ -165,12 +174,13 @@ jobs:
           # PUT, not a 401. Trusted Publishing needs npm to reach the OIDC exchange.
           node-version: "24"
 
-      - name: npm must be new enough for Trusted Publishing
+      - name: npm must be new enough to stage a publish
         run: |
           npm install -g npm@11.21.3     # exact: this job can mint a publishing token
-          have="$(npm --version)"; need=11.5.1
+          # Trusted Publishing needs 11.5.1; `npm stage` arrived in 11.15.0.
+          have="$(npm --version)"; need=11.15.0
           if [ "$(printf '%s\n%s\n' "$need" "$have" | sort -V | head -1)" != "$need" ]; then
-            echo "::error::npm $have cannot use Trusted Publishing (need >= $need)"
+            echo "::error::npm $have cannot stage a publish (need >= $need)"
             exit 1
           fi
           echo "npm $have"
@@ -185,11 +195,17 @@ jobs:
             exit 1
           }
 
-      - name: publish
+      - name: stage for approval
         working-directory: npm
         # No NODE_AUTH_TOKEN: npm Trusted Publishing is configured on the package, so
         # authentication is the OIDC token minted by id-token: write, exactly like PyPI.
-        run: npm publish --provenance --access public
+        #
+        # STAGED, never published from here (WO-234). The version is not on npm until a
+        # maintainer approves it: npmjs.com, Staged Packages, Approve, with 2FA. A rejected
+        # version can be staged again; an approved one is used up like any other.
+        run: |
+          npm stage publish --provenance --access public
+          echo "::notice::Staged, not yet public. Approve it on npmjs.com (Staged Packages) to publish."
 
   registry:
     # The MCP Registry listing, after both packages exist: the registry checks that the
@@ -198,7 +214,8 @@ jobs:
     # The newest and least certain part of a release (WO-229), so it may fail without
     # failing the release: the packages are already out, and this job can be re-run from
     # the tag's own run. It waits for both packages to show the version before it logs
-    # in. The other steps are the registry's own GitHub Actions guide as it stood
+    # in, which for npm means until the staged version has been approved (WO-234). The
+    # other steps are the registry's own GitHub Actions guide as it stood
     # on 2026-12-11 (modelcontextprotocol/registry, docs/modelcontextprotocol-io/
     # github-actions.mdx, commit 01854fb6b): a pinned mcp-publisher, its Sigstore bundle
     # verified before it runs, and GitHub OIDC, which is what proves an ORGANIZATION
@@ -240,6 +257,11 @@ jobs:
         # npm answered 404 for about four minutes after `npm publish` returned, and this
         # job, which starts seconds later, failed until it was re-run by hand (WO-229).
         #
+        # Since WO-234 the launcher is staged, so npm answers 404 until a maintainer has
+        # approved it, and for some minutes after. The hour below is the time to do that.
+        # Approved later than that, this job has failed without failing the release:
+        # re-run it.
+        #
         # The MCP Registry looks each package of server.json up at one address and
         # refuses the entry unless it answers 200 (its internal/validators/registries/
         # npm.go and pypi.go, read at MCP_PUBLISHER_VERSION). This step asks those same
@@ -248,7 +270,7 @@ jobs:
         # own servers can: if the publish still fails that way, re-run this job.
         #
         # BEFORE the login on purpose: the login's token lasts five minutes
-        # (internal/auth/jwt.go), less than this wait can take.
+        # (internal/auth/jwt.go), far less than this wait can take.
         run: |
           set -euo pipefail
           urls="$(jq --raw-output '.packages[] |
@@ -260,16 +282,16 @@ jobs:
               error("no wait is written for registry type \(.registryType)")
             end' server.json)"
 
-          deadline=$((SECONDS + 900))
+          deadline=$((SECONDS + 3600))
           while IFS= read -r url; do
             until code="$(curl --silent --location --output /dev/null --write-out '%{http_code}' \
                             --max-time 10 --header 'Accept: application/json' "$url")" \
                   && [ "$code" = 200 ]; do
               if [ "$SECONDS" -ge "$deadline" ]; then
-                echo "::error::$url still answers $code after 15 minutes. Re-run this job once it answers 200."
+                echo "::error::$url still answers $code after an hour. If the staged npm version is not approved yet, approve it on npmjs.com. Re-run this job once the address answers 200."
                 exit 1
               fi
-              echo "$code $url (asking again in 15 seconds)"
+              echo "$code $url (asking again in 15 seconds; a staged npm version answers 404 until it is approved)"
               sleep 15
             done
             echo "200 $url"
