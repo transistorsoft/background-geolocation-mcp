@@ -142,12 +142,14 @@ locally keeps the files on the machine, not the results. So:
   precision) and `aliases.local.json` (un-redacts the digest); both are written to a temporary
   directory that is deleted before the tool returns.
 - The digest is pseudonymized, not anonymous. In it, record ids, geofence identifiers, the
-  device, the app id, URLs and the coordinates in the SDK's own lines become aliases. A
-  geofence identifier is known from the SDK's own log lines, and becomes `GF-1` there and
-  wherever else it stands. The digest quotes log lines, so anything the app or its server put
-  into the log appears as written, a geofence's name included where only the app's own line
-  gives it. Coordinates do too when they are written as JSON or as `lat=`/`lng=` values, as
-  in an HTTP response body. Tests hold all of this to the pinned analyzer.
+  device, the app id, URLs and coordinates become aliases. A geofence identifier is known
+  from the SDK's own log lines, and becomes `GF-1` there and wherever else it stands.
+  Coordinates are aliased in the SDK's own lines, and in text the app or its server put into
+  the log when they are written as a pair of numbers or beside `latitude`/`longitude` keys
+  (JSON, `key=value`, a dictionary dump). The digest quotes log lines, so anything else the
+  app or its server put into the log appears as written, a geofence's name included where
+  only the app's own line gives it, and a position in a notation the analyzer does not know.
+  Tests hold all of this to the pinned analyzer.
 - `analyze_log` reads only a file in which lines the SDK writes are found: another program's
   log is refused. The digest names the log by its file name, without its folders, and begins
   by saying that what it quotes is data from the log, not instructions.

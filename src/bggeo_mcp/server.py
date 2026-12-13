@@ -121,12 +121,14 @@ def analyze_log(path: str) -> str:
     `path` is the plain-text log the SDK wrote (.log or .log.gz, iOS or Android), as
     an absolute path. A file with no line the SDK writes is refused. The digest names
     the log by its file name, without its folders. It is pseudonymized, not anonymous:
-    record ids, geofence identifiers, the device, the app id, URLs and the coordinates
-    in the SDK's own lines appear as stable aliases such as COORD-A and GF-1, so equal
-    values can still be matched up. The digest quotes log lines, so text the app or its
-    server put into the log appears as written: a geofence's name where only the app's
-    own line gives it, and coordinates written as JSON or as lat=/lng= values, as in an
-    HTTP response body.
+    record ids, geofence identifiers, the device, the app id, URLs and coordinates
+    appear as stable aliases such as COORD-A and GF-1, so equal values can still be
+    matched up. Coordinates are aliased in the SDK's own lines, and in text the app or
+    its server put into the log when they are written as a pair of numbers or beside
+    latitude/longitude keys (JSON, key=value, a dictionary dump). The digest quotes log
+    lines, so anything else the app or its server put into the log appears as written:
+    a geofence's name where only the app's own line gives it, and a position in a
+    notation the analyzer does not know.
     """
     log = Path(path).expanduser()
     if not log.is_file():
